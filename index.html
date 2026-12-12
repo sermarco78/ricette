@@ -53,7 +53,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const stars=n=>'★'.repeat(Math.round(n))+'☆'.repeat(5-Math.round(n));
 const avg=r=>{const v=(r.ratings||[]).filter(x=>x.stars>0);return v.length?v.reduce((a,x)=>a+x.stars,0)/v.length:0};
 async function load(){R=await pr(st('readonly').getAll())}
-function go(n,id){view={n,id};render()}
+function go(n,id){if(n!=='det')rel();view={n,id};render()}
 function render(){({list:vList,det:vDet,edit:vEdit})[view.n]($('#app'));scrollTo(0,0)}
 
 /* ---------- LISTA ---------- */
@@ -90,7 +90,7 @@ function vDet(a){
  const body=()=>{
   const k=r.servings&&n?n/r.servings:1;
   $('#ings').innerHTML=(r.ings||[]).map(i=>{const q=parseQ(i.qty);return `<li><b>${q!=null?fmt(q*k):esc(i.qty)}</b> ${esc(i.unit)} ${esc(i.name)}</li>`}).join('');
-  $('#n').textContent=n;
+  const nEl=$('#n');if(nEl)nEl.textContent=n;
  };
  a.innerHTML=`<header><button id=bk>← Ricette</button><button id=wk>☀ Schermo sempre acceso</button></header>
  ${r.photo?`<img class=hero src="${r.photo}">`:''}
@@ -110,7 +110,14 @@ function vDet(a){
  $('#ed').onclick=()=>go('edit',r.id);
  $('#dp').onclick=async()=>{const c=JSON.parse(JSON.stringify(r));c.id=uid();c.title+=' (copia)';await put(c);await load();go('det',c.id)};
  $('#dl').onclick=async()=>{if(confirm('Eliminare questa ricetta? Se non hai un backup JSON la perderai.')){await pr(st('readwrite').delete(r.id));await load();go('list')}};
- $('#wk').onclick=async()=>{try{if(wl){rel()}else{wl=await navigator.wakeLock.request('screen');$('#wk').textContent='☀ Attivo (tocca per spegnere)'}}catch(e){alert('Non supportato da questo browser')}};
+ const wkTxt=()=>$('#wk').textContent=wl?'☀ Attivo (tocca per spegnere)':'☀ Schermo sempre acceso';
+ wkTxt();
+ $('#wk').onclick=async()=>{
+  if(wl){rel();wkTxt();return}
+  if(!('wakeLock' in navigator)){alert('Schermo sempre acceso non disponibile: serve una connessione sicura (https) e un browser recente.');return}
+  try{wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null;if($('#wk'))wkTxt()});wkTxt()}
+  catch(e){alert('Impossibile mantenere lo schermo acceso: '+(e.message||e.name))}
+ };
 }
 function rel(){if(wl){wl.release();wl=null}}
 
